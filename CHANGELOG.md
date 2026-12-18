@@ -1,3 +1,6 @@
+### 0.15.5
+- Bump dependencies
+
 ### 0.15.4
 - Bump dependencies
 
