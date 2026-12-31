@@ -1,0 +1,66 @@
+name: Prepare patch release on Dependabot PR
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependabot-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/') &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PR_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+
+    steps:
+      - name: Check out the trusted base
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      # Never build or run PR code with the write token.
+      - name: Find the base commit and check for an existing release
+        id: base
+        run: |
+          git switch --detach "$(git merge-base HEAD "$PR_SHA")"
+          if git diff --quiet HEAD "$PR_SHA" -- CHANGELOG.md; then
+            echo "prepare=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install release tools
+        if: steps.base.outputs.prepare == 'true'
+        run: |
+          cargo install cargo-edit --locked
+          cargo install --path . --locked
+
+      - name: Prepare patch release
+        if: steps.base.outputs.prepare == 'true'
+        env:
+          QRL_STATE: ${{ runner.temp }}/qrlkit-state.yaml
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          qrlkit --config "$QRL_STATE" add QRLs.toml
+          qrlkit --config "$QRL_STATE" qk prep-release patch "Bump dependencies"
+
+      - name: Append the release commit to the unchanged PR branch
+        if: steps.base.outputs.prepare == 'true'
+        run: |
+          tree=$(git merge-tree --write-tree "$PR_SHA" HEAD)
+          # Allow Dependabot to replace this commit on its next rebase.
+          commit=$(git commit-tree "$tree" -p "$PR_SHA" -m "$(git log -1 --format=%s) [dependabot skip]")
+          ref="refs/heads/$PR_BRANCH"
+          git push --force-with-lease="$ref:$PR_SHA" origin "$commit:$ref"

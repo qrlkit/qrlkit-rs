@@ -29,8 +29,8 @@ python3 scripts/test-terminal.py
   terminal integration tests for pushes to `main` and pull requests.
 - `.github/workflows/tag-and-release.yml` publishes versioned crates and Linux
   binaries when a version change is merged.
-- `.github/workflows/dependabot-changelog-pr.yml` prepares release pull
-  requests after Dependabot updates are merged.
+- `.github/workflows/dependabot-patch.yml` adds a patch version bump and
+  changelog entry directly to each Dependabot PR.
 
 ## Development conventions
 

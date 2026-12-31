@@ -1,15 +1,18 @@
 version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
+multi-ecosystem-groups:
+  dependencies:
     schedule:
       interval: cron
       cronjob: "0 3 * * 2,4,6"
       timezone: Europe/Copenhagen
 
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+
   - package-ecosystem: cargo
     directory: /
-    schedule:
-      interval: cron
-      cronjob: "0 3 * * 2,4,6"
-      timezone: Europe/Copenhagen
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
